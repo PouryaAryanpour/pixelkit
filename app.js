@@ -38,15 +38,15 @@
   var BG_COLORS = [
     { v: '#FFFFFF', n: 'سفید' },
     { v: '#000000', n: 'مشکی' },
-    { v: '#6D28D9', n: 'بنفش' },
-    { v: '#EC4899', n: 'صورتی' },
-    { v: '#F3F1FF', n: 'خاکستری روشن' }
+    { v: '#000F55', n: 'سرمه‌ای' },
+    { v: '#F9C059', n: 'طلایی' },
+    { v: '#FDF4E3', n: 'کرم' }
   ];
 
-  var WM_COLORS = ['#FFFFFF', '#000000', '#FDE68A', '#F472B6', '#22D3EE'];
+  var WM_COLORS = ['#FFFFFF', '#000000', '#F9C059', '#0F766E', '#FDF4E3'];
 
   var ACCENTS = [
-    { id: 'violet', c: ['#6D28D9', '#A855F7', '#EC4899'] },
+    { id: 'brand', label: 'سرمه‌ای و طلایی', c: ['#000F55', '#5D9CC7', '#F9C059'] },
     { id: 'sunset', c: ['#C2410C', '#F97316', '#F43F5E'] },
     { id: 'ocean', c: ['#0E7490', '#06B6D4', '#3B82F6'] },
     { id: 'emerald', c: ['#047857', '#10B981', '#84CC16'] },
@@ -58,6 +58,7 @@
 
   var FEATURES = [
     { i: 'i-wand', t: 'تبدیل HEIC و HEIF', d: 'فرمت‌های آیفون و مک را به JPG، PNG یا WebP تبدیل کنید — با رمزگشایی کامل در مرورگر.' },
+    { i: 'i-layers', t: 'تبدیل GIF متحرک به WebP', d: 'گیف‌های چندفریمی را با حفظ انیمیشن، تأخیر فریم‌ها و شفافیت به WebP متحرک تبدیل کنید — کاملاً در مرورگر.' },
     { i: 'i-code', t: 'کد SVG به PNG و SVG', d: 'کد SVG را پیست کنید یا فایل .svg را رها کنید؛ پیش‌نمایش زنده، خروجی PNG با مقیاس دلخواه و نسخه SVG پاک‌سازی‌شده.' },
     { i: 'i-compress', t: 'فشرده‌سازی هوشمند', d: 'کیفیت و ابعاد را تنظیم کنید؛ حالت خودکار سبک‌ترین خروجی بین WebP و JPG را انتخاب می‌کند.' },
     { i: 'i-ruler', t: 'اندازه‌های آماده شبکه‌های اجتماعی', d: 'از اینستاگرام و یوتیوب تا لینکدین و پینترست؛ یک کلیک و ابعاد دقیق.' },
@@ -88,7 +89,7 @@
     accentSwatches: $('accentSwatches'), menuBtn: $('menuBtn'), mainnav: $('mainnav'),
     format: $('format'), cFormat: $('cFormat'), quality: $('quality'), cQuality: $('cQuality'),
     cMaxW: $('cMaxW'), outW: $('outW'), outH: $('outH'), fitMode: $('fitMode'),
-    smart: $('smartFormat'), nameTpl: $('nameTpl'),
+    smart: $('smartFormat'), nameTpl: $('nameTpl'), gifAnim: $('gifAnim'),
     bgSwatches: $('bgSwatches'), sizePresets: $('sizePresets'), toneChips: $('toneChips'),
     wmSwatches: $('wmSwatches'), wmPos: $('wmPos'), featureGrid: $('featureGrid'),
     actionbar: $('actionbar'),
@@ -101,7 +102,7 @@
   var state = {
     files: [], results: [], tab: 'convert',
     bg: '#FFFFFF', wmColor: '#FFFFFF', wmPos: 'br',
-    tone: 'none', accent: 'violet', theme: 'dark',
+    tone: 'none', accent: 'brand', theme: 'dark',
     rotate: 0, flipH: false, flipV: false,
     urls: [], busy: false
   };
@@ -144,7 +145,7 @@
     document.documentElement.setAttribute('data-theme', mode);
     try { localStorage.setItem('pk-theme', mode); } catch (e) { /* private mode */ }
     var metas = $$('meta[name="theme-color"]');
-    metas.forEach(function (m) { m.setAttribute('content', mode === 'dark' ? '#07070E' : '#F2F0FC'); });
+    metas.forEach(function (m) { m.setAttribute('content', mode === 'dark' ? '#000727' : '#FDF4E3'); });
   }
   function applyAccent(id) {
     state.accent = id;
@@ -159,7 +160,8 @@
     try { t = localStorage.getItem('pk-theme'); a = localStorage.getItem('pk-accent'); } catch (e) { /* ignore */ }
     if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     applyTheme(t);
-    applyAccent(a || 'violet');
+    if (a === 'violet') a = 'brand'; /* مهاجرت از پالت قدیمی */
+    applyAccent(a || 'brand');
   })();
 
   el.themeBtn.addEventListener('click', function () {
@@ -172,8 +174,8 @@
     b.type = 'button';
     b.dataset.acc = a.id;
     b.setAttribute('aria-pressed', 'false');
-    b.setAttribute('aria-label', 'رنگ ' + a.id);
-    b.title = a.id;
+    b.setAttribute('aria-label', 'رنگ ' + (a.label || a.id));
+    b.title = a.label || a.id;
     b.style.background = 'linear-gradient(135deg,' + a.c[0] + ',' + a.c[1] + ',' + a.c[2] + ')';
     b.addEventListener('click', function () {
       applyAccent(a.id);
@@ -408,6 +410,9 @@
   /* ------------------------------ file intake ----------------------------- */
   function isHeic(f) {
     return /\.(heic|heif|hif)$/i.test(f.name) || /image\/(heic|heif)/i.test(f.type || '');
+  }
+  function isGif(f) {
+    return f.type === 'image/gif' || /\.gif$/i.test(f.name || '');
   }
   function addFiles(list) {
     showErr('');
@@ -651,7 +656,63 @@
       .replace(/[\\/:*?"<>|]/g, '_');
   }
 
-  function processOne(file, index) {
+  function renderGeometry(img, iw, ih) {
+    var oriented = orientedSize(iw, ih, state.rotate);
+    var geo = computeGeometry(oriented.w, oriented.h);
+
+    // مرحله ۱: چرخش و برگرداندن (بدون فیلتر — فیلتر در ابعاد نهایی اعمال می‌شود)
+    var base = document.createElement('canvas');
+    drawOriented(base, img, iw, ih, state.rotate, state.flipH, state.flipV, 'none');
+
+    var srcW = base.width, srcH = base.height;
+    var out = document.createElement('canvas');
+    out.width = geo.tw; out.height = geo.th;
+    var octx = out.getContext('2d');
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.filter = buildFilter();
+
+    // مرحله ۲: تغییر اندازه / برش / حاشیه
+    if (geo.mode === 'cover') {
+      var sc = Math.max(geo.tw / srcW, geo.th / srcH);
+      var dw = Math.ceil(srcW * sc), dh = Math.ceil(srcH * sc);
+      octx.drawImage(base, (geo.tw - dw) / 2, (geo.th - dh) / 2, dw, dh);
+      return Promise.resolve({ canvas: out, srcW: srcW, srcH: srcH });
+    }
+    if (geo.mode === 'contain') {
+      var sc2 = Math.min(geo.tw / srcW, geo.th / srcH);
+      var dw2 = Math.max(1, Math.round(srcW * sc2)), dh2 = Math.max(1, Math.round(srcH * sc2));
+      octx.fillStyle = state.bg;
+      octx.fillRect(0, 0, geo.tw, geo.th);
+      octx.drawImage(base, (geo.tw - dw2) / 2, (geo.th - dh2) / 2, dw2, dh2);
+      return Promise.resolve({ canvas: out, srcW: srcW, srcH: srcH });
+    }
+    if (geo.mode === 'stretch') {
+      octx.drawImage(base, 0, 0, geo.tw, geo.th);
+      return Promise.resolve({ canvas: out, srcW: srcW, srcH: srcH });
+    }
+
+    // حالت scale: با pica برای کیفیت بهتر کوچک می‌کنیم
+    var scaled = document.createElement('canvas');
+    scaled.width = geo.tw; scaled.height = geo.th;
+    var sctx = scaled.getContext('2d');
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+
+    var rp = hasPica()
+      ? pica().resize(base, scaled, { filter: 'mksher', quality: 3 })
+          .catch(function () {
+            sctx.drawImage(base, 0, 0, srcW, srcH, 0, 0, geo.tw, geo.th);
+          })
+      : (sctx.drawImage(base, 0, 0, srcW, srcH, 0, 0, geo.tw, geo.th), Promise.resolve());
+
+    return rp.then(function () {
+      octx.drawImage(scaled, 0, 0);
+      return { canvas: out, srcW: srcW, srcH: srcH };
+    });
+  }
+
+  function processStill(file, index) {
     var targetFormat = el.format.value === 'auto' ? 'image/webp' : el.format.value;
     var src = isHeic(file) ? decodeHeic(file, targetFormat) : Promise.resolve(file);
 
@@ -661,60 +722,7 @@
         var iw = img.naturalWidth || img.width;
         var ih = img.naturalHeight || img.height;
         if (!iw || !ih) throw new Error('تصویر ابعاد معتبر ندارد.');
-
-        var oriented = orientedSize(iw, ih, state.rotate);
-        var geo = computeGeometry(oriented.w, oriented.h);
-
-        // مرحله ۱: چرخش و برگرداندن (بدون فیلتر — فیلتر در ابعاد نهایی اعمال می‌شود)
-        var base = document.createElement('canvas');
-        drawOriented(base, img, iw, ih, state.rotate, state.flipH, state.flipV, 'none');
-
-        var srcW = base.width, srcH = base.height;
-        var out = document.createElement('canvas');
-        out.width = geo.tw; out.height = geo.th;
-        var octx = out.getContext('2d');
-        octx.imageSmoothingEnabled = true;
-        octx.imageSmoothingQuality = 'high';
-        octx.filter = buildFilter();
-
-        // مرحله ۲: تغییر اندازه / برش / حاشیه
-        if (geo.mode === 'cover') {
-          var sc = Math.max(geo.tw / srcW, geo.th / srcH);
-          var dw = Math.ceil(srcW * sc), dh = Math.ceil(srcH * sc);
-          octx.drawImage(base, (geo.tw - dw) / 2, (geo.th - dh) / 2, dw, dh);
-          return { canvas: out, srcW: srcW, srcH: srcH };
-        }
-        if (geo.mode === 'contain') {
-          var sc2 = Math.min(geo.tw / srcW, geo.th / srcH);
-          var dw2 = Math.max(1, Math.round(srcW * sc2)), dh2 = Math.max(1, Math.round(srcH * sc2));
-          octx.fillStyle = state.bg;
-          octx.fillRect(0, 0, geo.tw, geo.th);
-          octx.drawImage(base, (geo.tw - dw2) / 2, (geo.th - dh2) / 2, dw2, dh2);
-          return { canvas: out, srcW: srcW, srcH: srcH };
-        }
-        if (geo.mode === 'stretch') {
-          octx.drawImage(base, 0, 0, geo.tw, geo.th);
-          return { canvas: out, srcW: srcW, srcH: srcH };
-        }
-
-        // حالت scale: با pica برای کیفیت بهتر کوچک می‌کنیم
-        var scaled = document.createElement('canvas');
-        scaled.width = geo.tw; scaled.height = geo.th;
-        var sctx = scaled.getContext('2d');
-        sctx.imageSmoothingEnabled = true;
-        sctx.imageSmoothingQuality = 'high';
-
-        var rp = hasPica()
-          ? pica().resize(base, scaled, { filter: 'mksher', quality: 3 })
-              .catch(function () {
-                sctx.drawImage(base, 0, 0, srcW, srcH, 0, 0, geo.tw, geo.th);
-              })
-          : (sctx.drawImage(base, 0, 0, srcW, srcH, 0, 0, geo.tw, geo.th), Promise.resolve());
-
-        return rp.then(function () {
-          octx.drawImage(scaled, 0, 0);
-          return { canvas: out, srcW: srcW, srcH: srcH };
-        });
+        return renderGeometry(img, iw, ih);
       })
       .then(function (r) {
         var octx = r.canvas.getContext('2d');
@@ -749,6 +757,394 @@
             w: r.canvas.width, h: r.canvas.height,
             outName: applyTemplate(file.name, index, r.canvas.width, r.canvas.height, ext),
             wasHeic: isHeic(file)
+          };
+        });
+      });
+  }
+
+  /* --------------------------- GIF متحرک → WebP --------------------------- */
+  function processOne(file, index, onProg) {
+    if (el.gifAnim && el.gifAnim.checked && isGif(file)) return processGifAnim(file, index, onProg);
+    return processStill(file, index);
+  }
+
+  function writeU24(a, off, v) {
+    a[off] = v & 255;
+    a[off + 1] = (v >> 8) & 255;
+    a[off + 2] = (v >> 16) & 255;
+  }
+
+  function concatBytes(list) {
+    var total = 0, i;
+    for (i = 0; i < list.length; i++) total += list[i].length;
+    var out = new Uint8Array(total), p = 0;
+    for (i = 0; i < list.length; i++) { out.set(list[i], p); p += list[i].length; }
+    return out;
+  }
+
+  function riffChunk(fourcc, data) {
+    var out = new Uint8Array(8 + data.length + (data.length & 1));
+    out[0] = fourcc.charCodeAt(0); out[1] = fourcc.charCodeAt(1);
+    out[2] = fourcc.charCodeAt(2); out[3] = fourcc.charCodeAt(3);
+    out[4] = data.length & 255; out[5] = (data.length >> 8) & 255;
+    out[6] = (data.length >> 16) & 255; out[7] = (data.length >> 24) & 255;
+    out.set(data, 8);
+    return out;
+  }
+
+  /* ------------------------- رمزگشای GIF (GIF87a/89a) ---------------------- */
+  function lzwDecode(minCode, src, pixelCount) {
+    var out = new Uint8Array(pixelCount);
+    var clearCode = 1 << minCode;
+    var endCode = clearCode + 1;
+    var prefix = new Int16Array(4096);
+    var suffix = new Uint8Array(4096);
+    var first = new Uint8Array(4096);
+    var bitBuf = 0, bitCnt = 0, byteIdx = 0;
+    var outPos = 0, next = 0, codeSize = 0, prev = -1, i;
+
+    function resetDict() {
+      for (i = 0; i < clearCode && i < 4096; i++) { prefix[i] = -1; suffix[i] = i; first[i] = i; }
+      next = clearCode + 2;
+      codeSize = minCode + 1;
+      prev = -1;
+    }
+    resetDict();
+
+    while (outPos < pixelCount) {
+      while (bitCnt < codeSize) {
+        if (byteIdx >= src.length) { outPos = pixelCount; break; }
+        bitBuf |= src[byteIdx++] << bitCnt;
+        bitCnt += 8;
+      }
+      if (bitCnt < codeSize) break;
+      var code = bitBuf & ((1 << codeSize) - 1);
+      bitBuf >>>= codeSize;
+      bitCnt -= codeSize;
+
+      if (code === endCode) break;
+      if (code === clearCode) { resetDict(); continue; }
+      if (code > next || (code === next && prev < 0)) break; // داده خراب
+      var isKw = code === next; // حالت KwKwK: دنبالهٔ prev + اولین کاراکتر آن
+      var entry = isKw ? prev : code;
+
+      var len = 0, t = entry;
+      while (t >= 0) { len++; t = prefix[t]; }
+      var total = len + (isKw ? 1 : 0);
+      if (outPos + total > pixelCount) break;
+      var p = outPos + total;
+      if (isKw) { p--; out[p] = first[entry]; }
+      t = entry;
+      while (t >= 0) { p--; out[p] = suffix[t]; t = prefix[t]; }
+      outPos += total;
+
+      if (prev >= 0 && next < 4096) {
+        prefix[next] = prev;
+        suffix[next] = first[entry];
+        first[next] = first[prev];
+        next++;
+        if (next === (1 << codeSize) && codeSize < 12) codeSize++;
+      }
+      prev = code; // کدِ خروجی‌داده‌شده (در KwKwK برابر با کد تازه‌افزوده‌شده)
+    }
+    return out;
+  }
+
+  function deinterlace(indices, w, h) {
+    var out = new Uint8Array(indices.length);
+    var srcPos = 0;
+    var passes = [[0, 8], [4, 8], [2, 4], [1, 2]];
+    for (var p = 0; p < passes.length; p++) {
+      for (var y = passes[p][0]; y < h; y += passes[p][1]) {
+        if (srcPos + w <= indices.length) out.set(indices.subarray(srcPos, srcPos + w), y * w);
+        srcPos += w;
+      }
+    }
+    return out;
+  }
+
+  function parseGif(buf) {
+    var d = new Uint8Array(buf), dv = new DataView(buf);
+    if (d.length < 14 || d[0] !== 0x47 || d[1] !== 0x49 || d[2] !== 0x46)
+      throw new Error('فایل انتخاب‌شده GIF معتبر نیست.');
+    var ver = String.fromCharCode(d[3], d[4], d[5]);
+    if (ver !== '87a' && ver !== '89a') throw new Error('نسخه این GIF پشتیبانی نمی‌شود.');
+    var pos = 6;
+    var width = dv.getUint16(pos, true); pos += 2;
+    var height = dv.getUint16(pos, true); pos += 2;
+    var packed = d[pos]; pos += 3; // پرچم‌ها + رنگ بک‌گراند + نسبت ابعاد
+    var gct = null;
+    if (packed & 0x80) {
+      var gctLen = 3 * (2 << (packed & 7));
+      if (pos + gctLen > d.length) throw new Error('جدول رنگ GIF خراب است.');
+      gct = d.subarray(pos, pos + gctLen);
+      pos += gctLen;
+    }
+    if (!width || !height) throw new Error('ابعاد GIF معتبر نیست.');
+
+    var loop = 1, images = [], gce = null;
+    while (pos < d.length) {
+      var b = d[pos];
+      if (b === 0x21) { // بلوک اکستنشن
+        var label = d[pos + 1];
+        pos += 2;
+        if (label === 0xF9) { // کنترل انتقال (تأخیر/شفافیت/disposal)
+          if (pos + 6 <= d.length && d[pos] >= 4) {
+            gce = {
+              disposal: (d[pos + 1] >> 2) & 7,
+              delay: dv.getUint16(pos + 2, true),
+              transparent: (d[pos + 1] & 1) ? d[pos + 4] : -1
+            };
+          }
+          pos += 1 + d[pos];
+          while (pos < d.length && d[pos] !== 0) pos += 1 + d[pos];
+          if (pos < d.length) pos++;
+        } else if (label === 0xFF && pos + 1 < d.length) { // افزونه برنامه (NETSCAPE برای حلقه)
+          var asz = d[pos];
+          var app = String.fromCharCode.apply(null, Array.prototype.slice.call(d.subarray(pos + 1, pos + 1 + asz)));
+          pos += 1 + asz;
+          var sub = null;
+          while (pos < d.length && d[pos] !== 0) {
+            var sl = d[pos];
+            if (sub === null) sub = d.subarray(pos + 1, pos + 1 + sl);
+            pos += 1 + sl;
+          }
+          if (pos < d.length) pos++;
+          if (sub && sub.length >= 3 && sub[0] === 1 &&
+              (app.indexOf('NETSCAPE') === 0 || app.indexOf('ANIMEXTS') === 0)) {
+            loop = sub[1] | (sub[2] << 8);
+          }
+        } else {
+          while (pos < d.length && d[pos] !== 0) pos += 1 + d[pos];
+          if (pos < d.length) pos++;
+        }
+      } else if (b === 0x2C && pos + 10 <= d.length) { // توصیف تصویر
+        var im = {
+          left: dv.getUint16(pos + 1, true),
+          top: dv.getUint16(pos + 3, true),
+          iw: dv.getUint16(pos + 5, true),
+          ih: dv.getUint16(pos + 7, true),
+          interlace: !!(d[pos + 9] & 0x40),
+          lct: null, minCode: 0, data: null,
+          disposal: 0, delay: 0, transparent: -1
+        };
+        var ipacked = d[pos + 9];
+        pos += 10;
+        if (ipacked & 0x80) {
+          var lctLen = 3 * (2 << (ipacked & 7));
+          im.lct = d.subarray(pos, pos + lctLen);
+          pos += lctLen;
+        }
+        im.minCode = d[pos]; pos++;
+        var start = pos;
+        while (pos < d.length && d[pos] !== 0) pos += 1 + d[pos];
+        var end = pos;
+        if (pos < d.length) pos++; // بایت پایان بلوک‌ها
+        if (im.iw && im.ih) {
+          var parts = [], p2 = start;
+          while (p2 < end) { // بلوک‌های زیرداده با بایت اندازه از هم جدا می‌شوند
+            var l2 = d[p2];
+            parts.push(d.subarray(p2 + 1, p2 + 1 + l2));
+            p2 += 1 + l2;
+          }
+          im.data = parts.length === 1 ? parts[0] : concatBytes(parts);
+          if (gce) {
+            im.disposal = gce.disposal;
+            im.delay = gce.delay;
+            im.transparent = gce.transparent;
+            gce = null;
+          }
+          images.push(im);
+        }
+      } else if (b === 0x3B) { // پایان فایل
+        break;
+      } else {
+        pos++;
+      }
+    }
+    if (!images.length) throw new Error('فریمی در این GIF پیدا نشد.');
+    return { width: width, height: height, loop: loop, images: images, gct: gct };
+  }
+
+  /* ------------------- ترکیب فریم‌ها و خروجی WebP متحرک ------------------- */
+  function clearGifRect(canvasData, W, H, r) {
+    for (var y = r.top; y < r.top + r.ih; y++) {
+      if (y < 0 || y >= H) continue;
+      for (var x = r.left; x < r.left + r.iw; x++) {
+        if (x < 0 || x >= W) continue;
+        var di = (y * W + x) * 4;
+        canvasData[di] = canvasData[di + 1] = canvasData[di + 2] = canvasData[di + 3] = 0;
+      }
+    }
+  }
+
+  function compositeGifFrame(canvasData, W, H, im, gct) {
+    var pal = im.lct || gct;
+    if (!pal || !im.data) return;
+    var indices = lzwDecode(im.minCode, im.data, im.iw * im.ih);
+    if (im.interlace) indices = deinterlace(indices, im.iw, im.ih);
+    var trans = im.transparent;
+    for (var y = 0; y < im.ih; y++) {
+      var sy = im.top + y;
+      if (sy < 0 || sy >= H) continue;
+      for (var x = 0; x < im.iw; x++) {
+        var idx = indices[y * im.iw + x];
+        if (idx === trans) continue;
+        var pi = idx * 3;
+        if (pi + 2 >= pal.length) continue;
+        var sx = im.left + x;
+        if (sx < 0 || sx >= W) continue;
+        var di = (sy * W + sx) * 4;
+        canvasData[di] = pal[pi];
+        canvasData[di + 1] = pal[pi + 1];
+        canvasData[di + 2] = pal[pi + 2];
+        canvasData[di + 3] = 255;
+      }
+    }
+  }
+
+  // هر فریم را روی بوم کامل ترکیب می‌کند و به onFrame می‌دهد (تا حافظه اشغال نشود)
+  function renderGifFrames(gif, onFrame) {
+    var W = gif.width, H = gif.height;
+    var data = new Uint8ClampedArray(W * H * 4);
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var frameImg = ctx.createImageData(W, H);
+    var saved = null, prev = null, count = 0;
+    var chain = Promise.resolve();
+
+    gif.images.forEach(function (im) {
+      chain = chain.then(function () {
+        if (prev) { // اجرای disposal فریم قبلی
+          if (prev.disposal === 2) clearGifRect(data, W, H, prev);
+          else if (prev.disposal === 3 && saved) data.set(saved);
+        }
+        if (im.disposal === 3) {
+          if (!saved) saved = new Uint8ClampedArray(data.length);
+          saved.set(data);
+        }
+        compositeGifFrame(data, W, H, im, gif.gct);
+        prev = im;
+
+        var delay = im.delay * 10;
+        if (delay < 20) delay = 100; // مثل مرورگرها: تأخیر خیلی کوتاه → ۱۰۰ میلی‌ثانیه
+        frameImg.data.set(data);
+        ctx.putImageData(frameImg, 0, 0);
+        count++;
+        return onFrame(canvas, delay, count, gif.images.length);
+      });
+    });
+
+    return chain.then(function () { return count; });
+  }
+
+  // استخراج بلوک‌های VP8/VP8L و ALPH از خروجی toBlob مرورگر
+  function extractWebpFrame(buf) {
+    var u8 = new Uint8Array(buf), dv = new DataView(buf);
+    if (u8.length < 12 || u8[0] !== 0x52 || u8[1] !== 0x49 || u8[2] !== 0x46 || u8[3] !== 0x46 ||
+        u8[8] !== 0x57 || u8[9] !== 0x45 || u8[10] !== 0x42 || u8[11] !== 0x50)
+      throw new Error('خروجی WebP نامعتبر است.');
+    var pos = 12, alpha = null, vp8 = null, vp8l = null;
+    while (pos + 8 <= u8.length) {
+      var fcc = String.fromCharCode(u8[pos], u8[pos + 1], u8[pos + 2], u8[pos + 3]);
+      var size = dv.getUint32(pos + 4, true);
+      var start = pos + 8;
+      if (start + size > u8.length) break;
+      if (fcc === 'ALPH') alpha = u8.subarray(start, start + size);
+      else if (fcc === 'VP8 ') vp8 = u8.subarray(start, start + size);
+      else if (fcc === 'VP8L') vp8l = u8.subarray(start, start + size);
+      pos = start + size + (size & 1);
+    }
+    if (!vp8 && !vp8l) throw new Error('کدگذاری WebP ناموفق بود.');
+    return { alpha: alpha, vp8: vp8, vp8l: vp8l };
+  }
+
+  // ساخت کانتینر WebP متحرک (VP8X + ANIM + ANMFها)
+  function buildAnimatedWebP(frames, loop, w, h) {
+    var hasAlpha = false, i;
+    for (i = 0; i < frames.length; i++) if (frames[i].alpha) { hasAlpha = true; break; }
+
+    var vp8x = new Uint8Array(10);
+    vp8x[0] = 0x02 | (hasAlpha ? 0x10 : 0); // ANIM (+ ALPHA در صورت وجود)
+    writeU24(vp8x, 4, w - 1);
+    writeU24(vp8x, 7, h - 1);
+
+    var anim = new Uint8Array(6); // بک‌گراند شفاف + تعداد حلقه
+    anim[4] = loop & 255;
+    anim[5] = (loop >> 8) & 255;
+
+    var chunks = [riffChunk('VP8X', vp8x), riffChunk('ANIM', anim)];
+    frames.forEach(function (fr) {
+      var head = new Uint8Array(16);
+      writeU24(head, 6, w - 1);
+      writeU24(head, 9, h - 1);
+      writeU24(head, 12, Math.max(1, Math.min(0xFFFFFF, fr.delay)));
+      head[15] = 0x02; // بدون آمیختن + بدون پاک‌سازی: هر فریم کامل روی بوم می‌نشیند
+      var body = [head];
+      if (fr.alpha) body.push(riffChunk('ALPH', fr.alpha));
+      body.push(riffChunk(fr.vp8l ? 'VP8L' : 'VP8 ', fr.vp8l || fr.vp8));
+      chunks.push(riffChunk('ANMF', concatBytes(body)));
+    });
+
+    var bodyAll = concatBytes(chunks);
+    var out = new Uint8Array(12 + bodyAll.length);
+    out[0] = 0x52; out[1] = 0x49; out[2] = 0x46; out[3] = 0x46; // RIFF
+    var riffSize = 4 + bodyAll.length;
+    out[4] = riffSize & 255; out[5] = (riffSize >> 8) & 255;
+    out[6] = (riffSize >> 16) & 255; out[7] = (riffSize >> 24) & 255;
+    out[8] = 0x57; out[9] = 0x45; out[10] = 0x42; out[11] = 0x50; // WEBP
+    out.set(bodyAll, 12);
+    return new Blob([out], { type: 'image/webp' });
+  }
+
+  var MAX_GIF_FRAMES = 500;
+
+  function processGifAnim(file, index, onProg) {
+    var quality = +el.quality.value / 100;
+    return file.arrayBuffer()
+      .then(parseGif)
+      .then(function (gif) {
+        if (gif.images.length < 2) return processStill(file, index); // تک‌فریمی: مثل قبل
+        if (gif.images.length > MAX_GIF_FRAMES)
+          throw new Error('این گیف بیش از ' + faNum(MAX_GIF_FRAMES) + ' فریم دارد و پشتیبانی نمی‌شود.');
+        if (gif.width * gif.height > 64000000)
+          throw new Error('ابعاد این گیف برای پردازش در مرورگر بیش از حد بزرگ است.');
+
+        var encoded = [], outW = 0, outH = 0;
+        return renderGifFrames(gif, function (frameCanvas, delay, n, total) {
+          return renderGeometry(frameCanvas, frameCanvas.width, frameCanvas.height)
+            .then(function (r) {
+              outW = r.canvas.width; outH = r.canvas.height;
+              var octx = r.canvas.getContext('2d');
+              octx.filter = 'none';
+              sharpenCanvas(r.canvas, +$('sharpen').value);
+              applyWatermark(octx, r.canvas.width, r.canvas.height);
+              return encode(r.canvas, 'image/webp', quality);
+            })
+            .then(function (blob) {
+              if (!blob || blob.type !== 'image/webp')
+                throw new Error('خروجی WebP متحرک در این مرورگر پشتیبانی نمی‌شود.');
+              return blob.arrayBuffer();
+            })
+            .then(function (buf) {
+              var parts = extractWebpFrame(buf);
+              encoded.push({ alpha: parts.alpha, vp8: parts.vp8, vp8l: parts.vp8l, delay: delay });
+              if (onProg) onProg(n / total);
+            });
+        }).then(function () {
+          var blob = buildAnimatedWebP(encoded, gif.loop, outW, outH);
+          return {
+            origName: file.name,
+            origSize: file.size,
+            origFile: file,
+            blob: blob,
+            type: 'image/webp',
+            ext: 'webp',
+            srcW: gif.width, srcH: gif.height,
+            w: outW, h: outH,
+            outName: applyTemplate(file.name, index, outW, outH, 'webp'),
+            wasHeic: false
           };
         });
       });
@@ -889,7 +1285,9 @@
 
     state.files.forEach(function (f, i) {
       chain = chain.then(function () {
-        return processOne(f, i)
+        return processOne(f, i, function (frac) {
+            setProg(((i + frac) / state.files.length) * 100, true);
+          })
           .catch(function (e) { return { origName: f.name, error: e.message || String(e) }; })
           .then(function (r) {
             state.results.push(r);
@@ -1054,22 +1452,22 @@
     { v: 'transparent', n: 'شفاف' },
     { v: '#FFFFFF', n: 'سفید' },
     { v: '#000000', n: 'مشکی' },
-    { v: '#F2F0FC', n: 'یاسی روشن' },
-    { v: '#07070E', n: 'سرمه‌ای' }
+    { v: '#FDF4E3', n: 'کرم' },
+    { v: '#000727', n: 'سرمه‌ای' }
   ];
 
   var SAMPLE_SVG = [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160">',
     '  <defs>',
     '    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">',
-    '      <stop offset="0" stop-color="#6D28D9"/>',
-    '      <stop offset=".55" stop-color="#A855F7"/>',
-    '      <stop offset="1" stop-color="#EC4899"/>',
+    '      <stop offset="0" stop-color="#5D9CC7"/>',
+    '      <stop offset=".55" stop-color="#F9C059"/>',
+    '      <stop offset="1" stop-color="#E0CEAC"/>',
     '    </linearGradient>',
     '  </defs>',
     '  <rect width="240" height="160" rx="28" fill="url(#g)"/>',
-    '  <circle cx="80" cy="66" r="18" fill="#FDE68A"/>',
-    '  <path d="M38 126l38-40 24 24 20-18 44 34" fill="none" stroke="#fff"',
+    '  <circle cx="80" cy="66" r="18" fill="#000727"/>',
+    '  <path d="M38 126l38-40 24 24 20-18 44 34" fill="none" stroke="#000727"',
     '        stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>',
     '</svg>'
   ].join('\n');
