@@ -43,7 +43,7 @@
     'تغییر حالت روشن و تاریک': 'Toggle light and dark mode',
     'باز کردن منو': 'Open menu',
     'بستن منو': 'Close menu',
-    'English': 'فارسی',
+    'en': 'فا',
     'تغییر زبان': 'Change language',
 
     /* ---- hero ---- */
