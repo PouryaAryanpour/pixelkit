@@ -12,10 +12,26 @@
 <body>
 <main class="nf">
   <div class="nf-code">۴۰۴</div>
-  <h1>این صفحه وجود ندارد</h1>
-  <p>شاید نشانی را اشتباه وارد کرده‌اید یا صفحه جابه‌جا شده است.</p>
-  <a class="btn btn-primary" href="/pixelkit/">بازگشت به PixelKit</a>
+  <h1 data-fa="این صفحه وجود ندارد" data-en="This page does not exist">این صفحه وجود ندارد</h1>
+  <p data-fa="شاید نشانی را اشتباه وارد کرده‌اید یا صفحه جابه‌جا شده است." data-en="You may have mistyped the address or the page has moved.">شاید نشانی را اشتباه وارد کرده‌اید یا صفحه جابه‌جا شده است.</p>
+  <a class="btn btn-primary" href="/pixelkit/" data-fa="بازگشت به PixelKit" data-en="Back to PixelKit">بازگشت به PixelKit</a>
 </main>
+<script>
+/* bilingual: honour the site-wide language choice (same key as i18n.js) */
+(function () {
+  var lang = 'fa';
+  try {
+    lang = localStorage.getItem('pk-lang') ||
+      ((navigator.language || '').toLowerCase().indexOf('en') === 0 ? 'en' : 'fa');
+  } catch (e) { /* private mode */ }
+  if (lang !== 'en') return;
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+  document.title = 'Page not found — PixelKit';
+  var nodes = document.querySelectorAll('[data-en]');
+  for (var i = 0; i < nodes.length; i++) nodes[i].textContent = nodes[i].getAttribute('data-en');
+})();
+</script>
 <style>
   .nf{max-width:640px;margin:0 auto;text-align:center;padding:clamp(60px,14vh,140px) 20px}
   .nf-code{font-size:clamp(4rem,14vw,7rem);font-weight:900;line-height:1;letter-spacing:-.04em;

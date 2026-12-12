@@ -108,9 +108,24 @@
   };
 
   /* -------------------------------- utils --------------------------------- */
-  function faNum(n) { return String(n).replace(/\d/g, function (d) { return FA[d]; }); }
+  function L(k, v) { return (window.PK && window.PK.t) ? window.PK.t(k, v) : k; }
+  function isEn() { return !!(window.PK && window.PK.getLang && window.PK.getLang() === 'en'); }
+  function faNum(n) { return isEn() ? String(n) : String(n).replace(/\d/g, function (d) { return FA[d]; }); }
+  function pctSym() { return isEn() ? '%' : '٪'; }
+  function joinList(a) { return a.join(isEn() ? ', ' : '، '); }
+
+  /* --------------------------- language hooks ----------------------------- */
+  var langHooks = [];
+  function onLang(cb) { langHooks.push(cb); }
+  function runLangHooks() {
+    for (var i = 0; i < langHooks.length; i++) {
+      try { langHooks[i](); } catch (e) { /* keep going */ }
+    }
+  }
+  if (window.PK && window.PK.onLangChange) window.PK.onLangChange(runLangHooks);
+
   function bytes(n) {
-    if (!n) return '۰';
+    if (!n) return L('۰');
     if (n < 1024) return n + ' B';
     if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
     return (n / 1048576).toFixed(2) + ' MB';
@@ -169,21 +184,26 @@
   });
 
   /* accent swatches */
-  ACCENTS.forEach(function (a) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.acc = a.id;
-    b.setAttribute('aria-pressed', 'false');
-    b.setAttribute('aria-label', 'رنگ ' + (a.label || a.id));
-    b.title = a.label || a.id;
-    b.style.background = 'linear-gradient(135deg,' + a.c[0] + ',' + a.c[1] + ',' + a.c[2] + ')';
-    b.addEventListener('click', function () {
-      applyAccent(a.id);
-      el.accentMenu.hidden = true;
-      el.accentBtn.setAttribute('aria-expanded', 'false');
+  function buildAccentSwatches() {
+    el.accentSwatches.innerHTML = '';
+    ACCENTS.forEach(function (a) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.acc = a.id;
+      b.setAttribute('aria-pressed', state.accent === a.id ? 'true' : 'false');
+      b.setAttribute('aria-label', L('رنگ {name}', { name: L(a.label || a.id) }));
+      b.title = L(a.label || a.id);
+      b.style.background = 'linear-gradient(135deg,' + a.c[0] + ',' + a.c[1] + ',' + a.c[2] + ')';
+      b.addEventListener('click', function () {
+        applyAccent(a.id);
+        el.accentMenu.hidden = true;
+        el.accentBtn.setAttribute('aria-expanded', 'false');
+      });
+      el.accentSwatches.appendChild(b);
     });
-    el.accentSwatches.appendChild(b);
-  });
+  }
+  buildAccentSwatches();
+  onLang(buildAccentSwatches);
   el.accentBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     var open = el.accentMenu.hidden;
@@ -253,19 +273,19 @@
     $('wmOpacityV').textContent = faNum($('wmOpacity').value);
 
     var q = +el.quality.value;
-    $('qHint').textContent = q >= 92 ? 'بیشترین کیفیت — فایل بزرگ‌تر'
-      : q >= 78 ? 'تقریباً بدون افت کیفیت — پیشنهاد ما'
-      : q >= 55 ? 'کیفیت خوب و حجم به‌مراتب کمتر'
-      : 'کمترین حجم — کمی افت کیفیت';
-    $('cqHint').textContent = q >= 85 ? 'کیفیت بالا'
-      : q >= 65 ? 'تعادل خوب برای وب'
-      : 'فشرده‌سازی شدید';
+    $('qHint').textContent = q >= 92 ? L('بیشترین کیفیت — فایل بزرگ‌تر')
+      : q >= 78 ? L('تقریباً بدون افت کیفیت — پیشنهاد ما')
+      : q >= 55 ? L('کیفیت خوب و حجم به‌مراتب کمتر')
+      : L('کمترین حجم — کمی افت کیفیت');
+    $('cqHint').textContent = q >= 85 ? L('کیفیت بالا')
+      : q >= 65 ? L('تعادل خوب برای وب')
+      : L('فشرده‌سازی شدید');
 
     var f = el.format.value;
-    $('fmtHint').textContent = f === 'image/webp' ? 'کمترین حجم؛ پشتیبانی در همه مرورگرهای امروزی و اپ‌ها.'
-      : f === 'image/png' ? 'بدون افت کیفیت؛ مناسب گرافیک، لوگو و شفافیت — حجم بزرگ‌تر.'
-      : f === 'auto' ? 'برای هر فایل سبک‌ترین خروجی انتخاب می‌شود.'
-      : 'بهترین گزینه برای ایمیل، Word، Photoshop و هر دستگاهی.';
+    $('fmtHint').textContent = f === 'image/webp' ? L('کمترین حجم؛ پشتیبانی در همه مرورگرهای امروزی و اپ‌ها.')
+      : f === 'image/png' ? L('بدون افت کیفیت؛ مناسب گرافیک، لوگو و شفافیت — حجم بزرگ‌تر.')
+      : f === 'auto' ? L('برای هر فایل سبک‌ترین خروجی انتخاب می‌شود.')
+      : L('بهترین گزینه برای ایمیل، Word، Photoshop و هر دستگاهی.');
   }
 
   function linkQuality(a, b) {
@@ -285,71 +305,94 @@
   el.cFormat.addEventListener('change', syncSliders);
 
   /* background swatches */
-  BG_COLORS.forEach(function (c) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.style.background = c.v;
-    b.title = c.n;
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', c.v === state.bg ? 'true' : 'false');
-    b.setAttribute('aria-label', c.n);
-    b.addEventListener('click', function () {
-      state.bg = c.v;
-      $$('#bgSwatches .swatch').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
-      b.setAttribute('aria-checked', 'true');
+  function buildBgSwatches() {
+    el.bgSwatches.innerHTML = '';
+    BG_COLORS.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.style.background = c.v;
+      b.title = L(c.n);
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', c.v === state.bg ? 'true' : 'false');
+      b.setAttribute('aria-label', L(c.n));
+      b.addEventListener('click', function () {
+        state.bg = c.v;
+        $$('#bgSwatches .swatch').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
+        b.setAttribute('aria-checked', 'true');
+      });
+      el.bgSwatches.appendChild(b);
     });
-    el.bgSwatches.appendChild(b);
-  });
+  }
+  buildBgSwatches();
+  onLang(buildBgSwatches);
 
   /* watermark colours */
-  WM_COLORS.forEach(function (c) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.style.background = c;
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', c === state.wmColor ? 'true' : 'false');
-    b.setAttribute('aria-label', 'رنگ متن واترمارک ' + c);
-    b.addEventListener('click', function () {
-      state.wmColor = c;
-      $$('#wmSwatches .swatch').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
-      b.setAttribute('aria-checked', 'true');
+  function buildWmSwatches() {
+    el.wmSwatches.innerHTML = '';
+    WM_COLORS.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.style.background = c;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', c === state.wmColor ? 'true' : 'false');
+      b.setAttribute('aria-label', L('رنگ متن واترمارک {hex}', { hex: c }));
+      b.addEventListener('click', function () {
+        state.wmColor = c;
+        $$('#wmSwatches .swatch').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
+        b.setAttribute('aria-checked', 'true');
+      });
+      el.wmSwatches.appendChild(b);
     });
-    el.wmSwatches.appendChild(b);
-  });
+  }
+  buildWmSwatches();
+  onLang(buildWmSwatches);
 
   /* watermark position */
-  ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'].forEach(function (p) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pos';
-    b.dataset.pos = p;
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', p === state.wmPos ? 'true' : 'false');
-    b.setAttribute('aria-label', 'موقعیت ' + p);
-    b.addEventListener('click', function () {
-      state.wmPos = p;
-      $$('#wmPos .pos').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
-      b.setAttribute('aria-checked', 'true');
+  var WM_POS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
+  function buildWmPos() {
+    el.wmPos.innerHTML = '';
+    WM_POS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pos';
+      b.dataset.pos = p;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', p === state.wmPos ? 'true' : 'false');
+      b.setAttribute('aria-label', L('موقعیت {pos}', { pos: p }));
+      b.addEventListener('click', function () {
+        state.wmPos = p;
+        $$('#wmPos .pos').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
+        b.setAttribute('aria-checked', 'true');
+      });
+      el.wmPos.appendChild(b);
     });
-    el.wmPos.appendChild(b);
-  });
+  }
+  buildWmPos();
+  onLang(buildWmPos);
 
   /* size presets */
-  SIZE_PRESETS.forEach(function (p) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.innerHTML = '<span>' + esc(p.label) + '</span><small>' + esc(p.sub) + '</small>';
-    b.addEventListener('click', function () {
-      el.outW.value = p.w;
-      el.outH.value = p.h;
-      $$('#sizePresets .chip').forEach(function (x) { x.classList.remove('is-active'); });
-      b.classList.add('is-active');
+  function buildSizePresets() {
+    var aw = el.outW.value, ah = el.outH.value;
+    el.sizePresets.innerHTML = '';
+    SIZE_PRESETS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      if (String(p.w) === String(aw) && String(p.h) === String(ah)) b.classList.add('is-active');
+      b.innerHTML = '<span>' + esc(L(p.label)) + '</span><small>' + esc(p.sub) + '</small>';
+      b.addEventListener('click', function () {
+        el.outW.value = p.w;
+        el.outH.value = p.h;
+        $$('#sizePresets .chip').forEach(function (x) { x.classList.remove('is-active'); });
+        b.classList.add('is-active');
+      });
+      el.sizePresets.appendChild(b);
     });
-    el.sizePresets.appendChild(b);
-  });
+  }
+  buildSizePresets();
+  onLang(buildSizePresets);
   [el.outW, el.outH].forEach(function (n) {
     n.addEventListener('input', function () {
       $$('#sizePresets .chip').forEach(function (x) { x.classList.remove('is-active'); });
@@ -357,18 +400,23 @@
   });
 
   /* tone presets */
-  TONES.forEach(function (t) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip' + (t.id === 'none' ? ' is-active' : '');
-    b.textContent = t.label;
-    b.addEventListener('click', function () {
-      state.tone = t.id;
-      $$('#toneChips .chip').forEach(function (x) { x.classList.remove('is-active'); });
-      b.classList.add('is-active');
+  function buildTones() {
+    el.toneChips.innerHTML = '';
+    TONES.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (t.id === state.tone ? ' is-active' : '');
+      b.textContent = L(t.label);
+      b.addEventListener('click', function () {
+        state.tone = t.id;
+        $$('#toneChips .chip').forEach(function (x) { x.classList.remove('is-active'); });
+        b.classList.add('is-active');
+      });
+      el.toneChips.appendChild(b);
     });
-    el.toneChips.appendChild(b);
-  });
+  }
+  buildTones();
+  onLang(buildTones);
 
   /* rotate / flip */
   $$('[data-rotate]').forEach(function (b) {
@@ -376,7 +424,7 @@
       state.rotate = (state.rotate + (+b.dataset.rotate) + 360) % 360;
       $$('[data-rotate]').forEach(function (x) { x.classList.remove('is-active'); });
       b.classList.add('is-active');
-      toast('چرخش ' + faNum(state.rotate) + ' درجه');
+      toast(L('چرخش {n} درجه', { n: faNum(state.rotate) }));
     });
   });
   $$('[data-flip]').forEach(function (b) {
@@ -392,20 +440,25 @@
     $$('[data-rotate], [data-flip]').forEach(function (x) { x.classList.remove('is-active'); });
     $$('#toneChips .chip').forEach(function (x, i) { x.classList.toggle('is-active', i === 0); });
     syncSliders();
-    toast('ویرایش‌ها بازنشانی شد');
+    toast(L('ویرایش‌ها بازنشانی شد'));
   });
 
   /* features grid */
-  FEATURES.forEach(function (f, i) {
-    var card = document.createElement('article');
-    card.className = 'feature-card';
-    card.style.animation = 'rise .5s cubic-bezier(.16,1,.3,1) both';
-    card.style.animationDelay = (i * 40) + 'ms';
-    card.innerHTML =
-      '<div class="feature-ico"><svg width="22" height="22" aria-hidden="true"><use href="#' + f.i + '"/></svg></div>' +
-      '<h3>' + esc(f.t) + '</h3><p>' + esc(f.d) + '</p>';
-    el.featureGrid.appendChild(card);
-  });
+  function buildFeatures() {
+    el.featureGrid.innerHTML = '';
+    FEATURES.forEach(function (f, i) {
+      var card = document.createElement('article');
+      card.className = 'feature-card';
+      card.style.animation = 'rise .5s cubic-bezier(.16,1,.3,1) both';
+      card.style.animationDelay = (i * 40) + 'ms';
+      card.innerHTML =
+        '<div class="feature-ico"><svg width="22" height="22" aria-hidden="true"><use href="#' + f.i + '"/></svg></div>' +
+        '<h3>' + esc(L(f.t)) + '</h3><p>' + esc(L(f.d)) + '</p>';
+      el.featureGrid.appendChild(card);
+    });
+  }
+  buildFeatures();
+  onLang(buildFeatures);
 
   /* ------------------------------ file intake ----------------------------- */
   function isHeic(f) {
@@ -426,17 +479,17 @@
     }
     if (svgs.length) {
       svgLoadFile(svgs[0]);
-      if (svgs.length > 1) toast('هر بار یک فایل SVG پردازش می‌شود');
+      if (svgs.length > 1) toast(L('هر بار یک فایل SVG پردازش می‌شود'));
     }
-    if (bad.length) showErr('فایل پشتیبانی‌نشده نادیده گرفته شد: ' + bad.join('، '));
+    if (bad.length) showErr(L('فایل پشتیبانی‌نشده نادیده گرفته شد: {names}', { names: joinList(bad) }));
     var room = MAX_FILES - state.files.length;
     if (ok.length > room) {
-      showErr('حداکثر ' + faNum(MAX_FILES) + ' فایل در هر نوبت.');
+      showErr(L('حداکثر {n} فایل در هر نوبت.', { n: faNum(MAX_FILES) }));
       ok = ok.slice(0, Math.max(0, room));
     }
     state.files = state.files.concat(ok);
     syncButtons();
-    if (ok.length) toast(faNum(ok.length) + ' فایل اضافه شد');
+    if (ok.length) toast(L('{n} فایل اضافه شد', { n: faNum(ok.length) }));
   }
   function syncButtons() {
     el.btnProcess.disabled = !state.files.length || state.busy;
@@ -470,7 +523,7 @@
   function decodeHeic(file, targetFormat) {
     return new Promise(function (res, rej) {
       if (typeof heic2any === 'undefined') {
-        rej(new Error('کتابخانه رمزگشایی HEIC بارگذاری نشد.'));
+        rej(new Error(L('کتابخانه رمزگشایی HEIC بارگذاری نشد.')));
         return;
       }
       var blob = file.slice(0, file.size, file.type || 'image/heic');
@@ -480,7 +533,7 @@
       function attempt(t, quality) {
         return heic2any({ blob: blob, toType: t, quality: quality }).then(function (out) {
           var b = Array.isArray(out) ? out[0] : out;
-          if (!b) throw new Error('خروجی خالی');
+          if (!b) throw new Error(L('خروجی خالی'));
           return b;
         });
       }
@@ -488,8 +541,10 @@
         .catch(function () { return attempt(second, 1); })
         .then(res)
         .catch(function (e) {
-          rej(new Error('رمزگشایی ' + file.name + ' ناموفق بود (' +
-            (e && e.message ? e.message : 'HEIC پشتیبانی نمی‌شود') + ')'));
+          rej(new Error(L('رمزگشایی {name} ناموفق بود ({msg})', {
+            name: file.name,
+            msg: (e && e.message ? e.message : L('HEIC پشتیبانی نمی‌شود'))
+          })));
         });
     });
   }
@@ -501,7 +556,7 @@
       img.onload = function () { URL.revokeObjectURL(url); res(img); };
       img.onerror = function () {
         URL.revokeObjectURL(url);
-        rej(new Error('فایل تصویری خوانده نشد یا خراب است.'));
+        rej(new Error(L('فایل تصویری خوانده نشد یا خراب است.')));
       };
       img.src = url;
     });
@@ -721,7 +776,7 @@
       .then(function (img) {
         var iw = img.naturalWidth || img.width;
         var ih = img.naturalHeight || img.height;
-        if (!iw || !ih) throw new Error('تصویر ابعاد معتبر ندارد.');
+        if (!iw || !ih) throw new Error(L('تصویر ابعاد معتبر ندارد.'));
         return renderGeometry(img, iw, ih);
       })
       .then(function (r) {
@@ -743,7 +798,7 @@
 
         return Promise.all(tasks).then(function (blobs) {
           var best = blobs.filter(Boolean).sort(function (a, b) { return a.size - b.size; })[0];
-          if (!best) throw new Error('کدگذاری ناموفق بود.');
+          if (!best) throw new Error(L('کدگذاری ناموفق بود.'));
           var type = best.type || 'image/jpeg';
           var ext = type === 'image/webp' ? 'webp' : type === 'image/png' ? 'png' : 'jpg';
           return {
@@ -866,9 +921,9 @@
   function parseGif(buf) {
     var d = new Uint8Array(buf), dv = new DataView(buf);
     if (d.length < 14 || d[0] !== 0x47 || d[1] !== 0x49 || d[2] !== 0x46)
-      throw new Error('فایل انتخاب‌شده GIF معتبر نیست.');
+      throw new Error(L('فایل انتخاب‌شده GIF معتبر نیست.'));
     var ver = String.fromCharCode(d[3], d[4], d[5]);
-    if (ver !== '87a' && ver !== '89a') throw new Error('نسخه این GIF پشتیبانی نمی‌شود.');
+    if (ver !== '87a' && ver !== '89a') throw new Error(L('نسخه این GIF پشتیبانی نمی‌شود.'));
     var pos = 6;
     var width = dv.getUint16(pos, true); pos += 2;
     var height = dv.getUint16(pos, true); pos += 2;
@@ -876,11 +931,11 @@
     var gct = null;
     if (packed & 0x80) {
       var gctLen = 3 * (2 << (packed & 7));
-      if (pos + gctLen > d.length) throw new Error('جدول رنگ GIF خراب است.');
+      if (pos + gctLen > d.length) throw new Error(L('جدول رنگ GIF خراب است.'));
       gct = d.subarray(pos, pos + gctLen);
       pos += gctLen;
     }
-    if (!width || !height) throw new Error('ابعاد GIF معتبر نیست.');
+    if (!width || !height) throw new Error(L('ابعاد GIF معتبر نیست.'));
 
     var loop = 1, images = [], gce = null;
     while (pos < d.length) {
@@ -962,7 +1017,7 @@
         pos++;
       }
     }
-    if (!images.length) throw new Error('فریمی در این GIF پیدا نشد.');
+    if (!images.length) throw new Error(L('فریمی در این GIF پیدا نشد.'));
     return { width: width, height: height, loop: loop, images: images, gct: gct };
   }
 
@@ -1044,7 +1099,7 @@
     var u8 = new Uint8Array(buf), dv = new DataView(buf);
     if (u8.length < 12 || u8[0] !== 0x52 || u8[1] !== 0x49 || u8[2] !== 0x46 || u8[3] !== 0x46 ||
         u8[8] !== 0x57 || u8[9] !== 0x45 || u8[10] !== 0x42 || u8[11] !== 0x50)
-      throw new Error('خروجی WebP نامعتبر است.');
+      throw new Error(L('خروجی WebP نامعتبر است.'));
     var pos = 12, alpha = null, vp8 = null, vp8l = null;
     while (pos + 8 <= u8.length) {
       var fcc = String.fromCharCode(u8[pos], u8[pos + 1], u8[pos + 2], u8[pos + 3]);
@@ -1056,7 +1111,7 @@
       else if (fcc === 'VP8L') vp8l = u8.subarray(start, start + size);
       pos = start + size + (size & 1);
     }
-    if (!vp8 && !vp8l) throw new Error('کدگذاری WebP ناموفق بود.');
+    if (!vp8 && !vp8l) throw new Error(L('کدگذاری WebP ناموفق بود.'));
     return { alpha: alpha, vp8: vp8, vp8l: vp8l };
   }
 
@@ -1107,9 +1162,9 @@
       .then(function (gif) {
         if (gif.images.length < 2) return processStill(file, index); // تک‌فریمی: مثل قبل
         if (gif.images.length > MAX_GIF_FRAMES)
-          throw new Error('این گیف بیش از ' + faNum(MAX_GIF_FRAMES) + ' فریم دارد و پشتیبانی نمی‌شود.');
+          throw new Error(L('این گیف بیش از {n} فریم دارد و پشتیبانی نمی‌شود.', { n: faNum(MAX_GIF_FRAMES) }));
         if (gif.width * gif.height > 64000000)
-          throw new Error('ابعاد این گیف برای پردازش در مرورگر بیش از حد بزرگ است.');
+          throw new Error(L('ابعاد این گیف برای پردازش در مرورگر بیش از حد بزرگ است.'));
 
         var encoded = [], outW = 0, outH = 0;
         return renderGifFrames(gif, function (frameCanvas, delay, n, total) {
@@ -1124,7 +1179,7 @@
             })
             .then(function (blob) {
               if (!blob || blob.type !== 'image/webp')
-                throw new Error('خروجی WebP متحرک در این مرورگر پشتیبانی نمی‌شود.');
+                throw new Error(L('خروجی WebP متحرک در این مرورگر پشتیبانی نمی‌شود.'));
               return blob.arrayBuffer();
             })
             .then(function (buf) {
@@ -1217,25 +1272,25 @@
       var total = r.w * r.h;
 
       item.innerHTML =
-        '<div class="result-thumb"><img src="' + url + '" alt="پیش‌نمایش ' + esc(r.outName) + '"></div>' +
+        '<div class="result-thumb"><img src="' + url + '" alt="' + esc(L('پیش‌نمایش {name}', { name: r.outName })) + '"></div>' +
         '<div class="result-meta">' +
           '<div class="result-name">' + esc(r.outName) +
             (srcFmt ? '<span class="tag' + (r.wasHeic ? ' tag-heic' : '') + '">' + esc(srcFmt) + '</span>' : '') + '</div>' +
           '<div class="result-sizes">' +
-            '<span>اصلی: <b>' + bytes(r.origSize) + '</b></span>' +
-            '<span>خروجی: <b>' + bytes(r.blob.size) + '</b></span>' +
-            '<span>تغییر: <span class="delta ' + cls + '">' + (pct >= 0 ? '▼' : '▲') + ' ' +
-              Math.abs(pct).toFixed(1) + '٪</span></span>' +
+            '<span>' + L('اصلی: ') + '<b>' + bytes(r.origSize) + '</b></span>' +
+            '<span>' + L('خروجی: ') + '<b>' + bytes(r.blob.size) + '</b></span>' +
+            '<span>' + L('تغییر: ') + '<span class="delta ' + cls + '">' + (pct >= 0 ? '▼' : '▲') + ' ' +
+              Math.abs(pct).toFixed(1) + pctSym() + '</span></span>' +
             '<span>' + r.srcW + '×' + r.srcH + ' ← <b>' + r.w + '×' + r.h + '</b></span>' +
             '<span>' + r.ext.toUpperCase() + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="result-actions">' +
           '<a class="mini-btn primary" download="' + esc(r.outName) + '" href="' + url + '">' +
-            '<svg width="15" height="15" aria-hidden="true"><use href="#i-download"/></svg>دانلود</a>' +
+            '<svg width="15" height="15" aria-hidden="true"><use href="#i-download"/></svg>' + L('دانلود') + '</a>' +
           '<button class="mini-btn" data-compare="' + i + '" type="button">' +
-            '<svg width="15" height="15" aria-hidden="true"><use href="#i-eye"/></svg>مقایسه</button>' +
-          '<button class="mini-btn icon" data-copy="' + i + '" type="button" aria-label="کپی در کلیپ‌بورد">' +
+            '<svg width="15" height="15" aria-hidden="true"><use href="#i-eye"/></svg>' + L('مقایسه') + '</button>' +
+          '<button class="mini-btn icon" data-copy="' + i + '" type="button" aria-label="' + L('کپی در کلیپ‌بورد') + '">' +
             '<svg width="15" height="15" aria-hidden="true"><use href="#i-copy"/></svg></button>' +
         '</div>';
 
@@ -1247,17 +1302,17 @@
     el.results.hidden = state.results.length === 0;
     if (ok) {
       var savedPct = origTotal ? (1 - outTotal / origTotal) * 100 : 0;
-      el.summary.innerHTML = '<b>' + faNum(ok) + '</b> فایل موفق' +
-        (fail ? ' · <b>' + faNum(fail) + '</b> ناموفق' : '') +
+      el.summary.innerHTML = L('{n} فایل موفق', { n: '<b>' + faNum(ok) + '</b>' }) +
+        (fail ? ' · ' + L('{n} ناموفق', { n: '<b>' + faNum(fail) + '</b>' }) : '') +
         ' · ' + bytes(origTotal) + ' ← <b>' + bytes(outTotal) + '</b>';
 
       var mp = (origTotal && outTotal) ? (origTotal / outTotal) : 1;
       el.stats.innerHTML = '';
       [
-        { k: 'تعداد فایل', v: faNum(ok), c: '' },
-        { k: 'حجم اولیه', v: bytes(origTotal), c: '' },
-        { k: 'حجم نهایی', v: bytes(outTotal), c: '' },
-        { k: 'میانگین فشرده‌سازی', v: savedPct.toFixed(1) + '٪', c: savedPct > 0 ? 'good' : 'accent' }
+        { k: L('تعداد فایل'), v: faNum(ok), c: '' },
+        { k: L('حجم اولیه'), v: bytes(origTotal), c: '' },
+        { k: L('حجم نهایی'), v: bytes(outTotal), c: '' },
+        { k: L('میانگین فشرده‌سازی'), v: savedPct.toFixed(1) + pctSym(), c: savedPct > 0 ? 'good' : 'accent' }
       ].forEach(function (s) {
         var d = document.createElement('div');
         d.className = 'stat';
@@ -1304,9 +1359,12 @@
       syncButtons();
       var failed = state.results.filter(function (r) { return r.error; });
       if (failed.length) {
-        showErr(faNum(failed.length) + ' فایل پردازش نشد: ' + failed.map(function (f) { return f.origName; }).join('، '));
+        showErr(L('{n} فایل پردازش نشد: {names}', {
+          n: faNum(failed.length),
+          names: joinList(failed.map(function (f) { return f.origName; }))
+        }));
       } else {
-        toast('پردازش ' + faNum(state.results.length) + ' فایل کامل شد');
+        toast(L('پردازش {n} فایل کامل شد', { n: faNum(state.results.length) }));
       }
     });
   });
@@ -1318,20 +1376,20 @@
     showErr('');
     setProg(0, false);
     syncButtons();
-    toast('همه چیز پاک شد');
+    toast(L('همه چیز پاک شد'));
   });
 
   /* ------------------------------ copy to cb ------------------------------ */
   function copyResult(i) {
     var r = state.results[i];
     if (!r || r.error || !navigator.clipboard || !window.ClipboardItem) {
-      toast('کپی در کلیپ‌بورد پشتیبانی نمی‌شود');
+      toast(L('کپی در کلیپ‌بورد پشتیبانی نمی‌شود'));
       return;
     }
     var type = r.type === 'image/jpeg' ? 'image/png' : r.type;
     navigator.clipboard.write([new ClipboardItem({ [type]: r.blob })])
-      .then(function () { toast('در کلیپ‌بورد کپی شد'); })
-      .catch(function () { toast('کپی ناموفق بود'); });
+      .then(function () { toast(L('در کلیپ‌بورد کپی شد')); })
+      .catch(function () { toast(L('کپی ناموفق بود')); });
   }
 
   /* ------------------------------ compare modal --------------------------- */
@@ -1367,7 +1425,7 @@
     if (!r || r.error) return;
     $('cmpAfter').src = r.url || '';
     $('cmpBefore').removeAttribute('src');
-    $('palette').innerHTML = '<span class="palette-label">در حال استخراج پالت…</span>';
+    $('palette').innerHTML = '<span class="palette-label">' + L('در حال استخراج پالت…') + '</span>';
     el.modal.hidden = false;
     document.body.style.overflow = 'hidden';
     applySplit(50);
@@ -1385,24 +1443,24 @@
       var colors = extractPalette(c, 6);
       var wrap = $('palette');
       wrap.innerHTML = '';
-      if (!colors.length) { wrap.innerHTML = '<span class="palette-label">پالتی یافت نشد</span>'; return; }
+      if (!colors.length) { wrap.innerHTML = '<span class="palette-label">' + L('پالتی یافت نشد') + '</span>'; return; }
       colors.forEach(function (hex) {
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'palette-swatch';
         b.style.background = hex;
-        b.title = hex + ' — کلیک برای کپی';
-        b.setAttribute('aria-label', 'کپی رنگ ' + hex);
+        b.title = L('{hex} — کلیک برای کپی', { hex: hex });
+        b.setAttribute('aria-label', L('کپی رنگ {hex}', { hex: hex }));
         b.addEventListener('click', function () {
           if (navigator.clipboard) {
-            navigator.clipboard.writeText(hex).then(function () { toast(hex + ' کپی شد'); });
+            navigator.clipboard.writeText(hex).then(function () { toast(L('{hex} کپی شد', { hex: hex })); });
           }
         });
         wrap.appendChild(b);
       });
       var lbl = document.createElement('span');
       lbl.className = 'palette-label';
-      lbl.textContent = 'پالت رنگ غالب — برای کپی کلیک کنید';
+      lbl.textContent = L('پالت رنگ غالب — برای کپی کلیک کنید');
       wrap.appendChild(lbl);
     }).catch(function () {});
   }
@@ -1540,19 +1598,19 @@
 
   function svgParse(text) {
     var src = String(text || '').trim();
-    if (!src) throw new Error('کد SVG خالی است.');
+    if (!src) throw new Error(L('کد SVG خالی است.'));
     var start = src.search(/<svg[\s>]/i);
-    if (start < 0) throw new Error('تگ <svg> در کد پیدا نشد.');
+    if (start < 0) throw new Error(L('تگ <svg> در کد پیدا نشد.'));
     var end = src.lastIndexOf('</svg>');
     src = end > start ? src.slice(start, end + 6) : src.slice(start);
 
     var doc = new DOMParser().parseFromString(src, 'image/svg+xml');
     if (doc.getElementsByTagName('parsererror').length) {
-      throw new Error('کد SVG معتبر نیست — ساختار XML خراب است.');
+      throw new Error(L('کد SVG معتبر نیست — ساختار XML خراب است.'));
     }
     var root = doc.documentElement;
     if (!root || root.nodeName.toLowerCase() !== 'svg') {
-      throw new Error('ریشه‌ی سند باید تگ <svg> باشد.');
+      throw new Error(L('ریشه‌ی سند باید تگ <svg> باشد.'));
     }
     svgCleanAttrs(root);
     svgWalk(root);
@@ -1605,7 +1663,7 @@
     svgState.root = null; svgState.clean = ''; svgState.img = null;
     svgState.bw = 0; svgState.bh = 0;
     el.svgStage.classList.remove('is-error');
-    el.svgStage.innerHTML = '<p class="svg-empty">هنوز کدی وارد نشده است</p>';
+    el.svgStage.innerHTML = '<p class="svg-empty">' + L('هنوز کدی وارد نشده است') + '</p>';
     el.svgMeta.textContent = '';
     el.svgPng.disabled = true;
     el.svgSave.disabled = true;
@@ -1620,7 +1678,7 @@
     try {
       parsed = svgParse(code);
     } catch (e) {
-      svgFail(e.message || 'کد SVG قابل خواندن نیست.');
+      svgFail(e.message || L('کد SVG قابل خواندن نیست.'));
       return;
     }
 
@@ -1631,7 +1689,7 @@
     try {
       ser = new XMLSerializer().serializeToString(parsed.root);
     } catch (e) {
-      svgFail('سریال‌سازی SVG ناموفق بود.');
+      svgFail(L('سریال‌سازی SVG ناموفق بود.'));
       return;
     }
 
@@ -1652,7 +1710,7 @@
       el.svgStage.innerHTML = '';
       var preview = document.createElement('img');
       preview.src = url;
-      preview.alt = 'پیش‌نمایش SVG';
+      preview.alt = L('پیش‌نمایش SVG');
       el.svgStage.appendChild(preview);
 
       el.svgPng.disabled = false;
@@ -1663,7 +1721,7 @@
 
     img.onerror = function () {
       URL.revokeObjectURL(url);
-      svgFail('این کد در مرورگر رندر نشد — ساختار SVG را بررسی کنید.');
+      svgFail(L('این کد در مرورگر رندر نشد — ساختار SVG را بررسی کنید.'));
     };
 
     img.src = url;
@@ -1704,41 +1762,46 @@
 
   function svgLoadFile(file) {
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) { showErr('فایل SVG بزرگ‌تر از ۴ مگابایت است.'); return; }
+    if (file.size > 4 * 1024 * 1024) { showErr(L('فایل SVG بزرگ‌تر از ۴ مگابایت است.')); return; }
     var fr = new FileReader();
     fr.onload = function () {
       el.svgCode.value = String(fr.result || '');
       el.svgName.value = (file.name || 'icon').replace(/\.svg$/i, '') || 'icon';
       selectTab('svg');
       svgRender();
-      toast('فایل SVG بارگذاری شد');
+      toast(L('فایل SVG بارگذاری شد'));
     };
-    fr.onerror = function () { showErr('خواندن فایل SVG ناموفق بود.'); };
+    fr.onerror = function () { showErr(L('خواندن فایل SVG ناموفق بود.')); };
     fr.readAsText(file);
   }
 
   /* SVG background swatches */
-  SVG_BG.forEach(function (c) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', c.v === svgState.bg ? 'true' : 'false');
-    b.setAttribute('aria-label', 'پس‌زمینه ' + c.n);
-    b.title = c.n;
-    if (c.v === 'transparent') {
-      b.classList.add('swatch-clear');
-      b.style.background = 'repeating-conic-gradient(#c9c9d6 0% 25%, #ffffff 0% 50%) 50% / 12px 12px';
-    } else {
-      b.style.background = c.v;
-    }
-    b.addEventListener('click', function () {
-      svgState.bg = c.v;
-      $$('#svgBg .swatch').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
-      b.setAttribute('aria-checked', 'true');
+  function buildSvgBg() {
+    el.svgBg.innerHTML = '';
+    SVG_BG.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', c.v === svgState.bg ? 'true' : 'false');
+      b.setAttribute('aria-label', L('پس‌زمینه {name}', { name: L(c.n) }));
+      b.title = L(c.n);
+      if (c.v === 'transparent') {
+        b.classList.add('swatch-clear');
+        b.style.background = 'repeating-conic-gradient(#c9c9d6 0% 25%, #ffffff 0% 50%) 50% / 12px 12px';
+      } else {
+        b.style.background = c.v;
+      }
+      b.addEventListener('click', function () {
+        svgState.bg = c.v;
+        $$('#svgBg .swatch').forEach(function (x) { x.setAttribute('aria-checked', 'false'); });
+        b.setAttribute('aria-checked', 'true');
+      });
+      el.svgBg.appendChild(b);
     });
-    el.svgBg.appendChild(b);
-  });
+  }
+  buildSvgBg();
+  onLang(buildSvgBg);
 
   /* SVG inputs */
   el.svgCode.addEventListener('input', function () {
@@ -1757,7 +1820,7 @@
     el.svgCode.value = SAMPLE_SVG;
     el.svgName.value = 'gradient-badge';
     svgRender();
-    toast('نمونه بارگذاری شد');
+    toast(L('نمونه بارگذاری شد'));
   });
   el.svgWipe.addEventListener('click', function () {
     el.svgCode.value = '';
@@ -1777,9 +1840,9 @@
   el.svgPng.addEventListener('click', function () {
     if (!svgState.img) return;
     svgPngBlob(function (b, o) {
-      if (!b) { showErr('ساخت PNG ناموفق بود.'); return; }
+      if (!b) { showErr(L('ساخت PNG ناموفق بود.')); return; }
       svgDownload(b, svgSafeName() + '.png');
-      toast('PNG آماده شد — ' + faNum(o.w) + '×' + faNum(o.h));
+      toast(L('PNG آماده شد — {wh}', { wh: faNum(o.w) + '×' + faNum(o.h) }));
     });
   });
 
@@ -1793,7 +1856,7 @@
     var text = '<?xml version="1.0" encoding="UTF-8"?>\n' +
       new XMLSerializer().serializeToString(clone);
     svgDownload(new Blob([text], { type: 'image/svg+xml;charset=utf-8' }), svgSafeName() + '.svg');
-    toast('SVG آماده شد — ' + faNum(o.w) + '×' + faNum(o.h));
+    toast(L('SVG آماده شد — {wh}', { wh: faNum(o.w) + '×' + faNum(o.h) }));
   });
 
   el.svgCopy.addEventListener('click', function () {
@@ -1816,13 +1879,13 @@
     }
 
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
-      toast(legacy() ? 'کد SVG کپی شد' : 'کپی در این مرورگر پشتیبانی نمی‌شود');
+      toast(legacy() ? L('کد SVG کپی شد') : L('کپی در این مرورگر پشتیبانی نمی‌شود'));
       return;
     }
     navigator.clipboard.writeText(text)
-      .then(function () { toast('کد SVG کپی شد'); })
+      .then(function () { toast(L('کد SVG کپی شد')); })
       .catch(function () {
-        toast(legacy() ? 'کد SVG کپی شد' : 'کپی ناموفق بود');
+        toast(legacy() ? L('کد SVG کپی شد') : L('کپی ناموفق بود'));
       });
   });
 
@@ -1898,7 +1961,7 @@
     if (!ok.length) return;
     var label = el.btnZip.innerHTML;
     el.btnZip.disabled = true;
-    el.btnZip.textContent = 'در حال ساخت…';
+    el.btnZip.textContent = L('در حال ساخت…');
     Promise.all(ok.map(function (r) {
       return r.blob.arrayBuffer().then(function (buf) {
         return { name: r.outName, data: new Uint8Array(buf) };
@@ -1913,9 +1976,9 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-      toast('ZIP آماده شد (' + bytes(blob.size) + ')');
+      toast(L('ZIP آماده شد ({size})', { size: bytes(blob.size) }));
     }).catch(function (e) {
-      showErr('ساخت ZIP ناموفق بود: ' + (e.message || e));
+      showErr(L('ساخت ZIP ناموفق بود: {msg}', { msg: e.message || e }));
     }).then(function () {
       el.btnZip.innerHTML = label;
       syncButtons();
@@ -1927,6 +1990,15 @@
     var meta = e.ctrlKey || e.metaKey;
     if (meta && e.key.toLowerCase() === 'o') { e.preventDefault(); el.file.click(); }
     if (meta && e.key === 'Enter') { e.preventDefault(); if (!el.btnProcess.disabled) el.btnProcess.click(); }
+  });
+
+  /* --------------------------- language re-render ------------------------- */
+  onLang(syncSliders);
+  onLang(render);
+  onLang(function () {
+    /* applyStatic may have rewritten the <output id="svgMeta"> node */
+    el.svgMeta = $('svgMeta');
+    if (el.svgCode.value.trim()) svgRender(); else svgReset();
   });
 
   /* ------------------------------ init ------------------------------------ */

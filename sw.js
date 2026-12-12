@@ -1,9 +1,10 @@
 /* PixelKit — service worker (offline shell) */
-const CACHE = 'pixelkit-v3';
+const CACHE = 'pixelkit-v4';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
+  './i18n.js',
   './app.js',
   './manifest.json',
   './fonts/Vazirmatn.woff2',
