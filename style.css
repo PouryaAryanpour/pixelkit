@@ -968,7 +968,7 @@ html[dir="ltr"] .switch input:checked + .switch-track .switch-thumb { transform:
 .feature-card p { font-size: .88rem; color: var(--tx-2); }
 
 /* ------------------------------- Privacy --------------------------------- */
-.privacy { padding-bottom: var(--sp-8); }
+.privacy { padding-top: var(--sp-7); padding-bottom: var(--sp-8); }
 .privacy-card {
   border-radius: var(--r-xl);
   padding: clamp(24px, 4vw, 44px);
@@ -996,7 +996,7 @@ html[dir="ltr"] .switch input:checked + .switch-track .switch-thumb { transform:
 
 /* --------------------------------- FAQ ----------------------------------- */
 .faq { padding-bottom: var(--sp-8); }
-.faq-list { max-width: 860px; margin-inline: auto; display: flex; flex-direction: column; gap: 10px; }
+.faq-list { margin-inline: auto; display: flex; flex-direction: column; gap: 10px; }
 .faq-list details {
   border: 1px solid var(--brd);
   border-radius: var(--r);
